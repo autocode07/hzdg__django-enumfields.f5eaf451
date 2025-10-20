@@ -32,26 +32,44 @@ class EnumField(ChoiceField):
             raise ValueError('Invalid value [{!r}] of enum {}'.format(instance, self.enum.__name__))
 
     def to_internal_value(self, data):
+        """TODO: Implement this function"""
+        if data in ('', None):
+            return data
+    
         if isinstance(data, self.enum):
             return data
-        try:
-            # Convert the value using the same mechanism DRF uses
-            converted_value = self.choice_strings_to_values[str(data)]
-            return self.enum(converted_value)
-        except (ValueError, KeyError):
-            pass
-
+    
+        # Convert to string for consistent handling
+        data_str = force_str(data)
+    
         if self.lenient:
-            # Normal logic:
-            for choice in self.enum:
-                if choice.name == data or choice.value == data:
-                    return choice
-
-            # Case-insensitive logic:
-            l_data = force_str(data).lower()
-            for choice in self.enum:
-                if choice.name.lower() == l_data or force_str(choice.value).lower() == l_data:
-                    return choice
-
-        # Fallback (will likely just raise):
-        return super().to_internal_value(data)
+            # Try case-insensitive matching by name first
+            for enum_member in self.enum:
+                if enum_member.name.lower() == data_str.lower():
+                    return enum_member
+        
+            # Try case-insensitive matching by value (if value is string)
+            for enum_member in self.enum:
+                if isinstance(enum_member.value, str) and enum_member.value.lower() == data_str.lower():
+                    return enum_member
+    
+        # Try direct enum construction (by value)
+        try:
+            return self.enum(data)
+        except (ValueError, TypeError):
+            pass
+    
+        # Try by name (exact case)
+        try:
+            return self.enum[data_str]
+        except KeyError:
+            pass
+    
+        # If lenient mode, try by name with original data type
+        if self.lenient:
+            try:
+                return self.enum[str(data)]
+            except KeyError:
+                pass
+    
+        self.fail('invalid_choice', input=data)
