@@ -159,13 +159,10 @@ class EnumField(EnumFieldMixin, models.CharField):
 
 class EnumIntegerField(EnumFieldMixin, models.IntegerField):
     @cached_property
+    @cached_property
     def validators(self):
-        # Skip IntegerField validators, since they will fail with
-        #   TypeError: unorderable types: TheEnum() < int()
-        # when used database reports min_value or max_value from
-        # connection.ops.integer_field_range method.
-        next = super(models.IntegerField, self)
-        return next.validators
+        """TODO: Implement this function"""
+        return []
 
     def get_prep_value(self, value):
         if value is None:
